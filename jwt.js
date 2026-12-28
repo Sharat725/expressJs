@@ -5,11 +5,9 @@ import jwt from 'jsonwebtoken';
 const app = express();
 const port = 3000;
 
-const secretKey = process.env.JWT_SECRET;
+const secretKey = "mysecretkey";
 
-if (!secretKey) {
-    throw new Error('JWT_SECRET environment variable is required');
-}
+
 
 app.use(express.json());
 
@@ -21,17 +19,13 @@ app.post('/register', async (req, res) => {
     const { name, email, password } = req.body;
 
     if (!name || !email || !password) {
-        return res.status(400).json({
-            msg: "Please fill all the fields"
-        });
+        return res.status(400).json({msg: "Please fill all the fields"});
     }
 
     const existEmail = users.find(p => p.email === email);
 
     if (existEmail) {
-        return res.status(400).json({
-            msg: "Email already exists"
-        });
+        return res.status(400).json({msg: "Email already exists"});
     }
 
     const hashPassword = await bcrypt.hash(password, 10);
@@ -46,9 +40,7 @@ app.post('/register', async (req, res) => {
 
     users.push(newuser);
 
-    return res.status(201).json({
-        msg: "User registered successfully"
-    });
+    return res.status(201).json({msg: "User registered successfully"});
 });
 
 
@@ -60,15 +52,10 @@ app.post('/login', async (req, res) => {
     const userData = users.find(p => p.email === email);
 
     if (!userData) {
-        return res.status(401).json({
-            msg: "Invalid email and password"
-        });
+        return res.status(401).json({msg: "Invalid email and password"});
     }
 
-    const compare = await bcrypt.compare(
-        password,
-        userData.password
-    );
+    const compare = await bcrypt.compare(password, userData.password);
 
     if (!compare) {
         return res.status(401).json({
@@ -88,10 +75,7 @@ app.post('/login', async (req, res) => {
         }
     );
 
-    return res.status(200).json({
-        msg: "Login successful",
-        token: token
-    });
+    return res.status(200).json({msg: "Login successful",token: token});
 
 });
 
