@@ -1,84 +1,143 @@
-import express from 'express';
-import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
+import express from "express";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
 
 const app = express();
-const port = 3000;
-
-const secretKey = "mysecretkey";
-
-
 
 app.use(express.json());
 
-let users = [];
+const secret_key = "mysecretkey";
+const expiresIn = "1h";
 
-// REGISTER API
-app.post('/register', async (req, res) => {
+let user = [];
 
-    const { name, email, password } = req.body;
+//get
+// app.get("/get", (req, res) => {
+//   res.json({ msg: "fetched successfully", data: user });
+// });
 
-    if (!name || !email || !password) {
-        return res.status(400).json({msg: "Please fill all the fields"});
+// REGISTER
+app.post("/register", async (req, res) => {
+  const { name, password, email } = req.body;
+
+  if (!name || !password || !email) {
+    return res.status(400).json({ msg: "Please fill the field" });
+  }
+
+  const existsEmail = user.find((p) => p.email === email);
+
+  if (existsEmail) {
+    return res.status(400).json({ msg: "Email already exists" });
+  }
+
+  const hashPassword = await bcrypt.hash(password, 10);
+
+  const newuser = {
+    id: user.length + 1,
+    name,
+    email,
+    password: hashPassword,
+    role: "admin",
+  };
+
+  user.push(newuser);
+
+  return res.status(200).json({
+    msg: "User registered successfully",
+  });
+});
+
+// LOGIN
+app.post("/login", async (req, res) => {
+  const { email, password } = req.body;
+
+  const userData = user.find((p) => p.email === email);
+
+  if (!userData) {
+    return res.status(401).json({
+      msg: "Invalid Email and Password",
+    });
+  }
+
+  const isMatch = await bcrypt.compare(password, userData.password);
+
+  if (!isMatch) {
+    return res.status(401).json({
+      msg: "Invalid password",
+    });
+  }
+
+  const token = jwt.sign(
+    {
+      id: userData.id,
+      email: userData.email,
+      role: userData.role,
+    },
+    secret_key,
+    {
+      expiresIn: expiresIn,
+    },
+  );
+
+  return res.status(200).json({
+    msg: "Login successful",
+    token: token,
+  });
+});
+
+// AUTH MIDDLEWARE
+const authMiddleware = (req, res, next) => {
+  try {
+    const headerauth = req.headers.authorization;
+
+    if (!headerauth || !headerauth.startsWith("Bearer ")) {
+      return res.status(401).json({ msg: "token is missing" });
     }
 
-    const existEmail = users.find(p => p.email === email);
+    const authHeader = headerauth.split(" ")[1];
 
-    if (existEmail) {
-        return res.status(400).json({msg: "Email already exists"});
+    if (!authHeader) {
+      return res.status(401).json({ msg: "invalid token" });
     }
 
-    const hashPassword = await bcrypt.hash(password, 10);
+    const token = jwt.verify(authHeader, secret_key);
 
-    const newuser = {
-        id: users.length + 1,
-        name: name,
-        email: email,
-        password: hashPassword,
-        role: "users"
-    };
+    if (!token) {
+      return res.status(401).json({ msg: "token should match" });
+    }
 
-    users.push(newuser);
+    req.user = token;
 
-    return res.status(201).json({msg: "User registered successfully"});
+    next();
+  } catch (err) {
+    return res.status(401).json({ msg: "token expired" });
+  }
+};
+const adminMiddleware = (req, res, next) => {
+  if (req.user.role !== "admin") {
+    return res.status(403).json({ msg: "forbidden" });
+  }
+
+  next();
+};
+
+app.get("/profile", authMiddleware, (req, res) => {
+  res.status(200).json({
+    msg: "Profile fetched successfully",
+    data: req.user,
+  });
+});
+
+app.get("/admin", authMiddleware, adminMiddleware, (req, res) => {
+  res.status(200).json({
+    msg: "admin accessed successfully",
+    data: req.user,
+  });
 });
 
 
-// LOGIN API
-app.post('/login', async (req, res) => {
 
-    const { email, password } = req.body;
-
-    const userData = users.find(p => p.email === email);
-
-    if (!userData) {
-        return res.status(401).json({msg: "Invalid email and password"});
-    }
-
-    const compare = await bcrypt.compare(password, userData.password);
-
-    if (!compare) {
-        return res.status(401).json({
-            msg: "Invalid email and password"
-        });
-    }
-
-    const token = jwt.sign(
-        {
-            id: userData.id,
-            email: userData.email,
-            role: userData.role
-        },
-        secretKey,
-        {
-            expiresIn: "5m"
-        }
-    );
-
-    return res.status(200).json({msg: "Login successful",token: token});
-
-});
-
-app.listen(port, () => {
-    console.log(`Server running on port ${port}`);
+// SERVER
+app.listen(3000, () => {
+  console.log("Server running on port 3000");
 });
