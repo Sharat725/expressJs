@@ -10,13 +10,10 @@ const secret_key = "mysecretkey";
 const expiresIn = "1h";
 
 let user = [];
+let admin = [];
 
-//get
-// app.get("/get", (req, res) => {
-//   res.json({ msg: "fetched successfully", data: user });
-// });
 
-// REGISTER
+// USER REGISTER
 app.post("/register", async (req, res) => {
   const { name, password, email } = req.body;
 
@@ -37,7 +34,7 @@ app.post("/register", async (req, res) => {
     name,
     email,
     password: hashPassword,
-    role: "admin",
+    role: "user",
   };
 
   user.push(newuser);
@@ -47,7 +44,40 @@ app.post("/register", async (req, res) => {
   });
 });
 
-// LOGIN
+
+// ADMIN REGISTER
+app.post("/admin/register", async (req, res) => {
+  const { name, password, email } = req.body;
+
+  if (!name || !password || !email) {
+    return res.status(400).json({ msg: "Please fill the field" });
+  }
+
+  const existsEmail = admin.find((p) => p.email === email);
+
+  if (existsEmail) {
+    return res.status(400).json({ msg: "Email already exists" });
+  }
+
+  const hashPassword = await bcrypt.hash(password, 10);
+
+  const newadmin = {
+    id: admin.length + 1,
+    name,
+    email,
+    password: hashPassword,
+    role: "admin",
+  };
+
+  admin.push(newadmin);
+
+  return res.status(200).json({
+    msg: "Admin registered successfully",
+  });
+});
+
+
+// USER LOGIN
 app.post("/login", async (req, res) => {
   const { email, password } = req.body;
 
@@ -85,6 +115,46 @@ app.post("/login", async (req, res) => {
   });
 });
 
+
+// ADMIN LOGIN
+app.post("/admin/login", async (req, res) => {
+  const { email, password } = req.body;
+
+  const adminData = admin.find((p) => p.email === email);
+
+  if (!adminData) {
+    return res.status(401).json({
+      msg: "Invalid Email and Password",
+    });
+  }
+
+  const isMatch = await bcrypt.compare(password, adminData.password);
+
+  if (!isMatch) {
+    return res.status(401).json({
+      msg: "Invalid password",
+    });
+  }
+
+  const token = jwt.sign(
+    {
+      id: adminData.id,
+      email: adminData.email,
+      role: adminData.role,
+    },
+    secret_key,
+    {
+      expiresIn: expiresIn,
+    },
+  );
+
+  return res.status(200).json({
+    msg: "Admin login successful",
+    token: token,
+  });
+});
+
+
 // AUTH MIDDLEWARE
 const authMiddleware = (req, res, next) => {
   try {
@@ -113,6 +183,9 @@ const authMiddleware = (req, res, next) => {
     return res.status(401).json({ msg: "token expired" });
   }
 };
+
+
+// ADMIN MIDDLEWARE
 const adminMiddleware = (req, res, next) => {
   if (req.user.role !== "admin") {
     return res.status(403).json({ msg: "forbidden" });
@@ -121,6 +194,8 @@ const adminMiddleware = (req, res, next) => {
   next();
 };
 
+
+// USER PROFILE
 app.get("/profile", authMiddleware, (req, res) => {
   res.status(200).json({
     msg: "Profile fetched successfully",
@@ -128,10 +203,20 @@ app.get("/profile", authMiddleware, (req, res) => {
   });
 });
 
+
+// ADMIN PROFILE
 app.get("/admin", authMiddleware, adminMiddleware, (req, res) => {
   res.status(200).json({
     msg: "admin accessed successfully",
     data: req.user,
+  });
+});
+
+app.get('/logout', authMiddleware, (req, res) => {
+  const token = req.headers.authorization.split(" ")[1];
+  blacklistedVariable.push(token);
+  res.json({
+    msg: "logout successfull"
   });
 });
 
