@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+ <button onclick="fetchData()"> click</button>
+    <h1 id="result"></h1>
+
+<script>
+    let btn = document.querySelector('button');
+    btn.addEventListener('click', () => {
+
+    })
+
+    async function fetchData() {
+        const data = await fetch("http://localhost:3000/user")
+        const res = await data.json()
+        document.getElementById('result').innerHTML = `${res.name} and ${res.place}`
+    }
+</script>
+</body>
+</html>
